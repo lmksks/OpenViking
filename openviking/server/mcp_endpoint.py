@@ -45,13 +45,18 @@ from openviking.server.resource_ingest import ingest_temp_upload
 from openviking.server.temp_upload_store import TempUploadStore
 from openviking.server.upload_token_store import upload_token_store
 from openviking.telemetry.span_models import update_root_span_identity
-from openviking.utils.search_filters import SearchContextTypeInput, merge_search_filter
+from openviking.utils.search_filters import (
+    SearchContextTypeInput,
+    merge_search_filter,
+    resolve_context_types,
+)
 from openviking_cli.exceptions import (
     InvalidArgumentError,
     NotFoundError,
     PermissionDeniedError,
     UnauthenticatedError,
 )
+from openviking_cli.retrieve import ContextType
 from openviking_cli.session.user_id import UserIdentifier
 from openviking_cli.utils import get_logger
 
@@ -256,6 +261,23 @@ def _resolve_context_type_filter(
         raise InvalidArgumentError(str(exc)) from exc
 
 
+def _resolve_context_types(
+    context_type: Optional[SearchContextTypeInput],
+) -> Optional[List[ContextType]]:
+    """Resolve context_type input into ContextType values for scope resolution.
+
+    Returns ``None`` when no type filter is requested, so the default search
+    scope stays unchanged.
+    """
+    if not context_type:
+        return None
+    try:
+        values = resolve_context_types(context_type)
+    except ValueError as exc:
+        raise InvalidArgumentError(str(exc)) from exc
+    return [ContextType(value) for value in values] or None
+
+
 @mcp.tool()
 async def find(
     query: str,
@@ -278,6 +300,7 @@ async def find(
         score_threshold=min_score,
         filter=_resolve_context_type_filter(context_type),
         level=level,
+        context_type=_resolve_context_types(context_type),
     )
     return _format_search_result(result)
 
@@ -311,6 +334,7 @@ async def search(
         score_threshold=min_score,
         filter=_resolve_context_type_filter(context_type),
         level=level,
+        context_type=_resolve_context_types(context_type),
     )
     return _format_search_result(result)
 

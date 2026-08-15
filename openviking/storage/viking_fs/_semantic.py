@@ -18,6 +18,7 @@ from openviking.storage.viking_fs._base import (
 from openviking.telemetry import get_current_telemetry
 from openviking.utils.image_search import build_multimodal_embedding_input
 from openviking_cli.exceptions import NotFoundError
+from openviking_cli.retrieve import ContextType
 
 if TYPE_CHECKING:
     from openviking.storage.viking_vector_index_backend import VikingVectorIndexBackend
@@ -213,6 +214,7 @@ class _SemanticMixin:
         ctx: Optional[RequestContext] = None,
         level: Optional[List[int]] = None,
         image_url: Optional[str] = None,
+        context_type: Optional[Union[ContextType, List[ContextType]]] = None,
     ):
         """Semantic search.
 
@@ -222,6 +224,9 @@ class _SemanticMixin:
             limit: Return count
             score_threshold: Score threshold
             filter: Metadata filter
+            context_type: Requested context types; when ``target_uri`` is empty
+                it widens the default scope (e.g. SKILL adds the shared
+                ``viking://agent/skills``).
 
         Returns:
             FindResult
@@ -230,13 +235,14 @@ class _SemanticMixin:
         telemetry = get_current_telemetry()
         from openviking.retrieve.hierarchical_retriever import HierarchicalRetriever
         from openviking_cli.retrieve import (
-            ContextType,
             FindResult,
             TypedQuery,
         )
 
         real_ctx = self._ctx_or_default(ctx)
-        retrieval_targets = resolve_retrieval_targets(target_uri, real_ctx)
+        retrieval_targets = resolve_retrieval_targets(
+            target_uri, real_ctx, context_type=context_type
+        )
 
         for target_dir in retrieval_targets.target_directories:
             self._ensure_access(target_dir, ctx)
@@ -310,15 +316,19 @@ class _SemanticMixin:
         ctx: Optional[RequestContext] = None,
         level: Optional[List[int]] = None,
         image_url: Optional[str] = None,
+        context_type: Optional[Union[ContextType, List[ContextType]]] = None,
     ):
         """Complex search with session context.
 
         Args:
-            query: Search query
+            query: Query string
             target_uri: Target directory URI(s), supports str or List[str]
             session_info: Session information
-            limit: Return count
+            limit: Max results
             filter: Metadata filter
+            context_type: Requested context types; when ``target_uri`` is empty
+                it widens the default scope (e.g. SKILL adds the shared
+                ``viking://agent/skills``).
 
         Returns:
             FindResult
@@ -328,14 +338,15 @@ class _SemanticMixin:
         from openviking.retrieve.hierarchical_retriever import HierarchicalRetriever
         from openviking.retrieve.intent_analyzer import IntentAnalyzer
         from openviking_cli.retrieve import (
-            ContextType,
             FindResult,
             QueryPlan,
             TypedQuery,
         )
 
         real_ctx = self._ctx_or_default(ctx)
-        retrieval_targets = resolve_retrieval_targets(target_uri, real_ctx)
+        retrieval_targets = resolve_retrieval_targets(
+            target_uri, real_ctx, context_type=context_type
+        )
         primary_target_uri = retrieval_targets.first_explicit_directory
 
         session_summary = (

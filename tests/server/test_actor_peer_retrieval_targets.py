@@ -109,6 +109,39 @@ def test_actor_skill_defaults_include_user_and_shared_agent_skills():
     ]
 
 
+def test_owner_skill_scope_includes_shared_agent_skills():
+    targets = resolve_retrieval_targets(
+        "", _ctx(), context_type=ContextType.SKILL
+    ).target_directories
+    assert targets == [
+        "viking://user/support_bot/skills",
+        "viking://agent/skills",
+    ]
+
+
+def test_mixed_context_types_merge_skill_and_default_scopes():
+    targets = resolve_retrieval_targets(
+        "",
+        _ctx(),
+        context_type=[ContextType.SKILL, ContextType.MEMORY, ContextType.RESOURCE],
+    ).target_directories
+    assert targets == [
+        "viking://user/support_bot/skills",
+        "viking://agent/skills",
+        "viking://user/support_bot",
+        "viking://resources",
+    ]
+
+
+def test_explicit_target_ignores_context_type_scope():
+    targets = resolve_retrieval_targets(
+        "viking://user/support_bot/memories",
+        _ctx(),
+        context_type=ContextType.SKILL,
+    ).target_directories
+    assert targets == ["viking://user/support_bot/memories"]
+
+
 def test_actor_default_resource_targets_global_and_actor_peer_resources():
     assert default_target_directories(
         _ctx("web-visitor-alice"), context_type=ContextType.RESOURCE

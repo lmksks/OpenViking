@@ -38,9 +38,11 @@ from openviking.utils.search_filters import (
     SearchContextTypeInput,
     _resolve_levels,
     merge_search_filter,
+    resolve_context_types,
 )
 from openviking.utils.tags import build_search_tags_filter
 from openviking_cli.exceptions import InvalidArgumentError, NotFoundError
+from openviking_cli.retrieve import ContextType
 
 
 def _sanitize_floats(obj: Any) -> Any:
@@ -97,6 +99,23 @@ def _resolve_uri_or_uris(uri: Union[str, List[str]]) -> Union[str, List[str]]:
     if isinstance(uri, list):
         return [resolve_path_variables(u) for u in uri]
     return resolve_path_variables(uri)
+
+
+def _resolve_search_context_types(
+    context_type: Optional[SearchContextTypeInput],
+) -> Optional[List[ContextType]]:
+    """Resolve context_type input into ContextType values for scope resolution.
+
+    Returns ``None`` when no type filter is requested, so the default search
+    scope stays unchanged.
+    """
+    if not context_type:
+        return None
+    try:
+        values = resolve_context_types(context_type)
+    except ValueError as exc:
+        raise InvalidArgumentError(str(exc)) from exc
+    return [ContextType(value) for value in values] or None
 
 
 class FindRequest(BaseModel):
@@ -296,6 +315,7 @@ async def find(
             filter=effective_filter,
             level=_resolve_levels(request.level) or None,
             image_url=request.image_url,
+            context_type=_resolve_search_context_types(request.context_type),
         ),
     )
     result = execution.result
@@ -407,6 +427,7 @@ async def search(
             filter=effective_filter,
             level=_resolve_levels(request.level) or None,
             image_url=request.image_url,
+            context_type=_resolve_search_context_types(request.context_type),
         )
 
     execution = await run_operation(

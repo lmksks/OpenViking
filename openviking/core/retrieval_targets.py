@@ -30,13 +30,19 @@ class ResolvedRetrievalTargets:
 def resolve_retrieval_targets(
     target_uri: Union[str, List[str]],
     ctx: RequestContext,
+    context_type: Optional[Union[ContextType, List[ContextType]]] = None,
 ) -> ResolvedRetrievalTargets:
-    """Resolve search/find target directories."""
+    """Resolve search/find target directories.
+
+    ``context_type`` narrows the default scope when no explicit ``target_uri``
+    is given (e.g. SKILL adds the account-shared ``viking://agent/skills``). An
+    explicit ``target_uri`` always wins and ignores ``context_type``.
+    """
     target_uris = _canonicalize_target_uris(target_uri, ctx)
 
     if not target_uris:
         return ResolvedRetrievalTargets(
-            target_directories=default_target_directories(ctx),
+            target_directories=_default_dirs_for_context(ctx, context_type),
         )
 
     target_directories: List[str] = []
@@ -84,6 +90,22 @@ def default_target_directories(
     if ctx.actor_peer_id:
         return _dedupe(["viking://resources", *_default_user_root_targets(ctx)])
     return [user_root, "viking://resources"]
+
+
+def _default_dirs_for_context(
+    ctx: RequestContext,
+    context_type: Optional[Union[ContextType, List[ContextType]]],
+) -> List[str]:
+    """Default retrieval directories, merging per-type scopes when several are requested."""
+    if context_type is None:
+        return default_target_directories(ctx)
+    types = context_type if isinstance(context_type, (list, tuple)) else [context_type]
+    merged: List[str] = []
+    for context in types:
+        for target_dir in default_target_directories(ctx, context_type=context):
+            if target_dir not in merged:
+                merged.append(target_dir)
+    return merged
 
 
 def _canonicalize_target_uris(
