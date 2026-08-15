@@ -13,6 +13,8 @@ ZCode 不支持 `PreCompact`/`SessionEnd`/`SubagentStart`/`SubagentStop`，因�
 
 ## 安装
 
+### macOS / Linux
+
 使用共享安装脚本：
 
 ```bash
@@ -20,6 +22,47 @@ bash examples/memory-plugin-shared/install.sh --harness zcode
 ```
 
 安装脚本通过 `~/.zcode/` 或 `zcode` 二进制检测 ZCode，将 hooks 和 MCP 配置合并到 `~/.zcode/cli/config.json`，并将 OpenViking 凭据写入 `~/.openviking/ovcli.conf`。
+
+### Windows（Git Bash）
+
+Windows 上走**插件路线**（见下方"Windows 架构说明"）。两种方式等价：
+
+**方式一：安装脚本（推荐）**。在 Git Bash 中执行同一命令，脚本的 Windows 分支会自动完成插件市场注册、插件安装和 MCP 配置：
+
+```bash
+bash examples/memory-plugin-shared/install.sh --harness zcode
+```
+
+**方式二：手动**：
+
+1. 插件市场：ZCode 设置 → 插件管理 → 发现 → **+ → 本地目录**，选择 `%USERPROFILE%\.openviking\zcode-plugin-marketplace`，安装 `openviking-memory`。
+2. 在 `~/.zcode/cli/config.json` 中写入 `mcp.servers.openviking`（stdio 型）：
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "openviking": {
+        "type": "stdio",
+        "command": "<node.exe 绝对路径>",
+        "args": ["<openviking 集成目录>\\servers\\mcp-proxy.mjs"],
+        "env": {
+          "OPENVIKING_INTEGRATION_ID": "openviking-memory"
+        }
+      }
+    }
+  }
+}
+```
+
+安装后需**完全重启 ZCode** 使 hook 与 MCP 生效。
+
+### Windows 架构说明（实测结论）
+
+- **hook 必须由插件提供**：`~/.zcode/cli/config.json` 中的配置式 hooks（`hooks.events`）在本机 ZCode 构建上会被装载但**不被执行**（marker 实测零执行）；插件 hook 会正常触发并自动启用 hook 运行器。
+- **MCP 只由 config 提供**：插件清单不再声明 `mcpServers`（本机 ZCode 构建对插件型 MCP 只列不连：会话 resume 日志 `mcpServerCount: 0`、面板无状态、不可编辑），MCP 唯一来源是 config 中的 stdio 条目。
+- 本地插件市场目录**不要**放在 ZCode 自管目录 `~/.zcode/cli/plugins/marketplaces/` 内（添加时会被 rename 抢占导致 EPERM）；安装脚本使用 `~/.openviking/zcode-plugin-marketplace`。
+- 卸载：重跑安装脚本加卸载参数，或在插件管理中移除 `openviking-local` 市场并删除 config 中的 MCP 条目。
 
 ## 架构
 

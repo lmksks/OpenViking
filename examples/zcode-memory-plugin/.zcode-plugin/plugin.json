@@ -15,5 +15,5 @@
     "long-term-memory",
     "context-engine"
   ],
-  "mcpServers": "./.mcp.json"
+  "hooks": "./hooks/hooks.json"
 }

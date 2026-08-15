@@ -78,6 +78,41 @@ jobs:
           bash -n examples/codex-memory-plugin/setup-helper/install.sh
           bash -n examples/codex-memory-plugin/setup-helper/tos-install.sh
 
+  # Windows coverage for the memory plugins. The ZCode harness is the one
+  # fully supported on Windows today; the other harnesses are skipped by
+  # install.sh on Windows, so their suites stay in the ubuntu job above.
+  plugin-tests-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout with LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Run Windows memory plugin tests
+        shell: bash
+        run: |
+          node --test \
+            examples/zcode-memory-plugin/scripts/zcode-async.test.mjs \
+            examples/zcode-memory-plugin/scripts/zcode-capture.test.mjs \
+            examples/zcode-memory-plugin/scripts/zcode-hooks.test.mjs \
+            examples/zcode-memory-plugin/scripts/zcode-turns.test.mjs \
+            examples/memory-plugin-shared/batch-send.test.mjs \
+            examples/memory-plugin-shared/recall-compress-core.test.mjs \
+            examples/memory-plugin-shared/recall-core.test.mjs \
+            examples/memory-plugin-shared/workspace-peer.test.mjs \
+            examples/memory-plugin-shared/uri-guard.test.mjs \
+            examples/memory-plugin-shared/sync.test.mjs
+
+      - name: Check installer scripts parse
+        shell: bash
+        run: |
+          bash -n .github/scripts/stage-memory-plugin-marketplace.sh
+          bash -n examples/memory-plugin-shared/install.sh
+
   check-deps:
     runs-on: ubuntu-24.04
     outputs:

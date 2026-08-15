@@ -113,9 +113,24 @@ export function deriveAgentSessionId(prefix, input = {}) {
   return deriveHarnessSessionId(prefix, resolveNativeSessionId(input));
 }
 
+function stateRoot() {
+  const override = process.env.OPENVIKING_HOOK_STATE_DIR;
+  if (override) return override;
+  // Windows: os.homedir() ignores $HOME and always returns %USERPROFILE%,
+  // which breaks test isolation (tests point HOME at a temp dir). Prefer
+  // $HOME when set, converting the MSYS form (/c/Users/...) to a native
+  // Windows path if needed. Fall back to os.homedir() everywhere else.
+  if (process.platform === "win32" && process.env.HOME) {
+    const home = process.env.HOME
+      .replace(/^\/[a-zA-Z]\//, (drive) => `${drive[1].toUpperCase()}:\\`)
+      .replace(/\//g, "\\");
+    return join(home, ".openviking", "hook-state");
+  }
+  return join(homedir(), ".openviking", "hook-state");
+}
+
 function statePath(clientId, nativeSessionId) {
-  const root = process.env.OPENVIKING_HOOK_STATE_DIR
-    || join(homedir(), ".openviking", "hook-state");
+  const root = stateRoot();
   return join(root, safePart(clientId), `${safePart(nativeSessionId)}.json`);
 }
 

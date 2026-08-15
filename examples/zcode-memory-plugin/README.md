@@ -13,6 +13,8 @@ ZCode does not support `PreCompact`/`SessionEnd`/`SubagentStart`/`SubagentStop`,
 
 ## Install
 
+### macOS / Linux
+
 Use the shared installer:
 
 ```bash
@@ -20,6 +22,47 @@ bash examples/memory-plugin-shared/install.sh --harness zcode
 ```
 
 The installer detects ZCode via `~/.zcode/` or a `zcode` binary, merges hooks and MCP config into `~/.zcode/cli/config.json`, and writes OpenViking credentials to `~/.openviking/ovcli.conf`.
+
+### Windows (Git Bash)
+
+Windows uses the **plugin route** (see "Windows architecture notes" below). Either way works:
+
+**Option 1: the installer (recommended).** Run the same command in Git Bash; the Windows branch registers the plugin marketplace, installs the plugin, and writes the MCP config:
+
+```bash
+bash examples/memory-plugin-shared/install.sh --harness zcode
+```
+
+**Option 2: manual.**
+
+1. Marketplace: ZCode Settings → Plugin Management → Discover → **+ → Local directory**, pick `%USERPROFILE%\.openviking\zcode-plugin-marketplace`, install `openviking-memory`.
+2. Write `mcp.servers.openviking` (stdio) into `~/.zcode/cli/config.json`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "openviking": {
+        "type": "stdio",
+        "command": "<absolute path to node.exe>",
+        "args": ["<openviking integration dir>\\servers\\mcp-proxy.mjs"],
+        "env": {
+          "OPENVIKING_INTEGRATION_ID": "openviking-memory"
+        }
+      }
+    }
+  }
+}
+```
+
+Fully restart ZCode after installing so the hooks and MCP take effect.
+
+### Windows architecture notes (verified findings)
+
+- **Hooks must come from the plugin**: config-file hooks (`hooks.events` in `~/.zcode/cli/config.json`) are loaded but never executed on the local ZCode build (verified with a marker hook); plugin hooks fire and auto-enable the hook runner.
+- **MCP comes only from config**: the plugin manifest no longer declares `mcpServers` — plugin-provided MCP entries are listed but never connected on this build (session resume logs `mcpServerCount: 0`, no status, not editable). The config stdio entry is the single MCP source.
+- Do not place the local marketplace directory inside ZCode's managed tree `~/.zcode/cli/plugins/marketplaces/` (ZCode renames the target on add and fails with EPERM); the installer uses `~/.openviking/zcode-plugin-marketplace`.
+- Uninstall: re-run the installer with the uninstall flag, or remove the `openviking-local` marketplace in Plugin Management and delete the MCP entry from config.
 
 ## Architecture
 
