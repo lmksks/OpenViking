@@ -64,6 +64,19 @@ Fully restart ZCode after installing so the hooks and MCP take effect.
 - Do not place the local marketplace directory inside ZCode's managed tree `~/.zcode/cli/plugins/marketplaces/` (ZCode renames the target on add and fails with EPERM); the installer uses `~/.openviking/zcode-plugin-marketplace`.
 - Uninstall: re-run the installer with the uninstall flag, or remove the `openviking-local` marketplace in Plugin Management and delete the MCP entry from config.
 
+## Verified hook behavior (live session, 2026-08-15)
+
+End-to-end verification against a live ZCode session:
+
+| Hook | Result |
+|------|--------|
+| `SessionStart` | Injects the user profile at session start — confirmed via the injected `<openviking-context>` block and hook state `lastSessionStartAt`. |
+| `UserPromptSubmit` | Injects recalled memories per prompt — confirmed via the injected `<openviking-context>` block and hook state `recallBlock`. |
+| `PreToolUse` (`Read\|Glob\|Grep`) | Denies local reads of `viking://` URIs and returns the MCP redirect message — live-tested. |
+| `Stop` | Captures incremental turns and commits the OpenViking session in a detached worker; captured content is searchable in OpenViking — confirmed from the previous session's capture. |
+
+All four hooks verified working. The `Stop` hook for the current session only fires at session end (verified timing, not a failure).
+
 ## Architecture
 
 The plugin vendors the shared runtime into `scripts/shared/` via `sync.mjs`. The dispatcher (`zcode-hook.mjs`) branches on event name; three thin shim scripts set an environment variable and import the dispatcher, while the URI guard has its own entry point. Shared runtime modules provide recall, batching, pending queue, credential resolution, and MCP proxying; `zcode-capture.mjs` owns the ZCode-specific acknowledgement and cursor state transition.

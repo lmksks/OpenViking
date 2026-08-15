@@ -64,6 +64,19 @@ bash examples/memory-plugin-shared/install.sh --harness zcode
 - 本地插件市场目录**不要**放在 ZCode 自管目录 `~/.zcode/cli/plugins/marketplaces/` 内（添加时会被 rename 抢占导致 EPERM）；安装脚本使用 `~/.openviking/zcode-plugin-marketplace`。
 - 卸载：重跑安装脚本加卸载参数，或在插件管理中移除 `openviking-local` 市场并删除 config 中的 MCP 条目。
 
+## Hook 实测验证结论（2026-08-15，真实 ZCode 会话）
+
+对在线 ZCode 会话做了端到端验证：
+
+| Hook | 结果 |
+|------|------|
+| `SessionStart` | 会话启动注入用户画像——通过注入的 `<openviking-context>` 块和 hook 状态 `lastSessionStartAt` 确认。 |
+| `UserPromptSubmit` | 每次提问注入相关记忆召回——通过注入的 `<openviking-context>` 块和 hook 状态 `recallBlock` 确认。 |
+| `PreToolUse`（`Read\|Glob\|Grep`） | 拒绝本地读取 `viking://` 路径并返回 MCP 引导语——实测触发成功。 |
+| `Stop` | 在 detached worker 中捕获增量对话并提交 OpenViking 会话——上一会话捕获内容已落库、可检索，确认生效。 |
+
+四个 hook 全部验证通过。当前会话的 `Stop` 钩子只在会话结束时触发（属正常时机，非故障）。
+
 ## 架构
 
 插件通过 `sync.mjs` 将共享运行时 vendor 到 `scripts/shared/`。调度器（`zcode-hook.mjs`）按事件名分支；三个轻量 shim 设置环境变量并导入调度器，URI guard 使用独立入口。共享运行时提供召回、批量写入、待处理队列、凭据解析和 MCP 代理；`zcode-capture.mjs` 负责 ZCode 特有的确认与游标状态转换。
