@@ -418,6 +418,8 @@ def _start_vikingbot_gateway(
         if cli_config_path is not None:
             env[OPENVIKING_CLI_CONFIG_ENV] = cli_config_path
         env["VIKINGBOT_WITH_OPENVIKING_SERVER"] = "1"
+        # Windows/GBK 控制台无法编码 rich 输出的 ✓ 等字符，强制子进程 UTF-8 模式
+        env.setdefault("PYTHONUTF8", "1")
         if managed_server_url:
             env["VIKINGBOT_MANAGED_OV_SERVER_URL"] = managed_server_url
 

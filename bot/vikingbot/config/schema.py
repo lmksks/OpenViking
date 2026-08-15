@@ -1048,7 +1048,7 @@ class SessionKey(BaseModel):
         return hash((self.type, self.channel_id, self.chat_id))
 
     def safe_name(self):
-        return f"{self.type}__{self.channel_id}__{self.chat_id}"
+        return f"{self.type}__{self.channel_id}__{self.chat_id}".replace(":", "_")
 
     def channel_key(self):
         return f"{self.type}__{self.channel_id}"
